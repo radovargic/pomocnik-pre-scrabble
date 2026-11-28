@@ -1,0 +1,1194 @@
+<!doctype html>
+<html lang="sk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pomocník pre Scrabble</title>
+  <style>
+/* Jeden úzky stĺpec: vstup, verdikt s kameňmi, história. Iba systémové písma, aby to fungovalo offline. */
+:root {
+  --bg: #eef1f0;
+  --surface: #ffffff;
+  --ink: #16302b;
+  --muted: #5b6e69;
+  --line: #d3dcd9;
+  --accent: #1c5d52;
+  --on-accent: #ffffff;
+  --tile: #ebd9ae;
+  --tile-edge: #c9b07a;
+  --tile-ink: #2a2116;
+  --ok: #1f7a4a;
+  --ok-bg: #ddf1e5;
+  --bad: #b3261e;
+  --bad-bg: #f8e0dd;
+  --font-display: "Avenir Next", "Segoe UI Variable Display", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  --font-body: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0f1715; --surface: #16201e; --ink: #e4ece9; --muted: #93a5a0; --line: #2a3834;
+    --accent: #6fc2b2; --on-accent: #0f1715;
+    --tile: #d9c392; --tile-edge: #a88f5a; --tile-ink: #2a2116;
+    --ok: #5ccb8e; --ok-bg: #15301f; --bad: #f08a80; --bad-bg: #3a1a17;
+    color-scheme: dark;
+  }
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--bg); color: var(--ink);
+  font-family: var(--font-body); font-size: 15px; line-height: 1.5;
+  padding: 32px max(16px, env(safe-area-inset-right, 0px)) 48px max(16px, env(safe-area-inset-left, 0px));
+}
+[hidden] { display: none !important; }
+.wrap { max-width: 640px; margin: 0 auto; display: flex; flex-direction: column; gap: 24px; }
+
+header h1 { font-family: var(--font-display); font-weight: 800; font-size: 1.9rem; line-height: 1.1; margin: 0; text-wrap: balance; letter-spacing: -0.01em; }
+header p { margin: 6px 0 0; color: var(--muted); max-width: 60ch; }
+
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 14px; }
+.lbl { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-weight: 600; }
+.row { display: flex; gap: 8px; }
+
+#slovo, #pismena {
+  flex: 1; min-width: 0;
+  font: 600 1.35rem/1.2 var(--font-display); letter-spacing: 0.04em; text-transform: uppercase;
+  padding: 12px 14px; border: 1.5px solid var(--line); border-radius: 10px;
+  background: var(--bg); color: var(--ink);
+}
+#slovo:focus, #pismena:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent); }
+
+button { font: inherit; cursor: pointer; }
+.btn { background: var(--accent); color: var(--on-accent); border: 0; border-radius: 10px; padding: 0 18px; font-weight: 600; }
+.btn:focus-visible, .key:focus-visible, .chip:focus-visible, .linkbtn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.keys { display: flex; flex-wrap: wrap; gap: 6px; }
+.key {
+  min-width: 34px; height: 34px; border-radius: 6px;
+  border: 1px solid var(--line); background: var(--bg); color: var(--ink);
+  font: 700 0.95rem var(--font-display);
+}
+.key:hover { border-color: var(--accent); }
+
+.hint { font-size: 0.82rem; color: var(--muted); margin: 0; }
+.hint code { font-family: var(--font-mono); background: var(--bg); padding: 1px 5px; border-radius: 4px; border: 1px solid var(--line); }
+
+/* výsledok */
+#vysledok, #oVysledok { display: flex; flex-direction: column; gap: 12px; min-height: 120px; }
+.verdikt { border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 12px; border: 1px solid transparent; }
+.verdikt.ok { background: var(--ok-bg); border-color: color-mix(in srgb, var(--ok) 35%, transparent); }
+.verdikt.bad { background: var(--bad-bg); border-color: color-mix(in srgb, var(--bad) 35%, transparent); }
+.verdikt.info { background: var(--surface); border-color: var(--line); }
+.stav { font: 800 1.05rem var(--font-display); letter-spacing: 0.08em; text-transform: uppercase; }
+.ok .stav { color: var(--ok); }
+.bad .stav { color: var(--bad); }
+.pozn { margin: 0; font-size: 0.9rem; color: var(--muted); }
+
+.tiles { display: flex; flex-wrap: wrap; gap: 5px; }
+.tile {
+  width: 40px; height: 40px; display: grid; place-items: center; border-radius: 6px;
+  background: var(--tile); color: var(--tile-ink); font: 800 1.3rem var(--font-display);
+  box-shadow: inset 0 -3px 0 var(--tile-edge), 0 1px 2px rgba(0, 0, 0, 0.15);
+}
+.tile.blank { background: transparent; box-shadow: inset 0 0 0 2px var(--tile-edge); }
+
+.zoznam { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.zoznam li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 12px; border-radius: 10px; background: var(--surface); border: 1px solid var(--line); }
+.zoznam .w { font: 700 1.05rem var(--font-display); letter-spacing: 0.04em; overflow-wrap: anywhere; min-width: 0; }
+.pill { font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; padding: 3px 9px; border-radius: 999px; white-space: nowrap; }
+.pill.ok { background: var(--ok-bg); color: var(--ok); }
+.pill.bad { background: var(--bad-bg); color: var(--bad); }
+
+.zhody { display: flex; flex-wrap: wrap; gap: 6px; max-height: 320px; overflow-y: auto; }
+.zhody span { font: 600 0.95rem var(--font-display); letter-spacing: 0.03em; padding: 3px 9px; border-radius: 6px; background: var(--surface); border: 1px solid var(--line); }
+
+/* história */
+.hist-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.hist-head h2 { font: 700 1rem var(--font-display); margin: 0; }
+.linkbtn { background: none; border: 0; color: var(--muted); font-size: 0.85rem; text-decoration: underline; padding: 0; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip {
+  border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+  border-radius: 999px; padding: 4px 12px 4px 10px;
+  font: 600 0.9rem var(--font-display); letter-spacing: 0.03em;
+  display: inline-flex; align-items: center; gap: 6px;
+}
+.chip .dot { width: 8px; height: 8px; border-radius: 50%; }
+.chip .dot.ok { background: var(--ok); }
+.chip .dot.bad { background: var(--bad); }
+
+footer { font-size: 0.8rem; color: var(--muted); border-top: 1px solid var(--line); padding-top: 14px; font-variant-numeric: tabular-nums; }
+
+@media (max-width: 420px) {
+  .tile { width: 32px; height: 32px; font-size: 1.05rem; }
+  header h1 { font-size: 1.6rem; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .verdikt { animation: pop 160ms ease-out; }
+  @keyframes pop { from { transform: translateY(3px); opacity: 0.6; } to { transform: none; opacity: 1; } }
+}
+
+/* --- skladač slov --- */
+.polia { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.pole { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.pole input, .pole select {
+  font: 600 1rem var(--font-display); letter-spacing: 0.04em;
+  padding: 9px 12px; border: 1.5px solid var(--line); border-radius: 10px;
+  background: var(--bg); color: var(--ink); min-width: 0;
+}
+.pole input { text-transform: uppercase; }
+.pole input:focus, .pole select:focus { outline: none; border-color: var(--accent); }
+@media (max-width: 480px) { .polia { grid-template-columns: 1fr; } }
+
+.stojan { display: flex; flex-wrap: wrap; gap: 5px; min-height: 40px; align-items: center; }
+.stojan .prazdny { color: var(--muted); font-size: 0.9rem; }
+
+.suhrn { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px; }
+.suhrn .stav { color: var(--ink); }
+.skupina { display: flex; flex-direction: column; gap: 8px; }
+.skupina h3 { margin: 0; font: 700 0.8rem var(--font-display); text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-variant-numeric: tabular-nums; }
+.slova { display: flex; flex-wrap: wrap; gap: 6px; }
+.slovo {
+  font: 700 1rem var(--font-display); letter-spacing: 0.04em;
+  padding: 4px 10px; border-radius: 7px; background: var(--surface); border: 1px solid var(--line);
+}
+.slovo.dlhe { background: var(--tile); color: var(--tile-ink); border-color: var(--tile-edge); }
+.slovo .z { color: var(--accent); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
+.slovo.dlhe .z { color: var(--tile-ink); }
+.slovo .d { color: var(--bad); font-weight: 900; }
+.slovo.dlhe .d { color: #b3261e; }
+.legenda { font-size: 0.82rem; color: var(--muted); margin: 0; }
+.legenda .z { color: var(--accent); font-weight: 700; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
+.legenda .d { color: var(--bad); font-weight: 900; }
+
+/* --- bodovanie --- */
+.tile { position: relative; }
+.tile .hod { position: absolute; right: 3px; bottom: 3px; font: 700 0.55rem/1 var(--font-body); }
+.slovo { display: inline-flex; align-items: baseline; }
+.slovo .b {
+  margin-left: 6px; font: 700 0.7rem var(--font-body); font-variant-numeric: tabular-nums;
+  color: var(--muted); letter-spacing: 0;
+}
+.slovo.dlhe .b { color: var(--tile-ink); }
+.moznosti { display: flex; flex-wrap: wrap; gap: 6px; }
+.moznost {
+  font: 600 0.8rem var(--font-display); letter-spacing: 0.04em; font-variant-numeric: tabular-nums;
+  padding: 2px 9px; border-radius: 999px; border: 1px solid var(--line); color: var(--ink);
+}
+.moznost.nic { color: var(--muted); border-style: dashed; }
+
+/* --- karty Overiť / Zložiť --- */
+.karty { display: flex; gap: 4px; padding: 4px; margin-top: 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+.karta {
+  flex: 1; border: 0; border-radius: 9px; padding: 9px 12px; background: transparent; color: var(--muted);
+  font: 700 0.95rem var(--font-display); letter-spacing: 0.02em;
+}
+.karta:hover { color: var(--ink); }
+.karta[aria-selected="true"] { background: var(--accent); color: var(--on-accent); }
+.karta:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.panel { display: flex; flex-direction: column; gap: 24px; }
+/* --- dokladanie v pravom uhle --- */
+.volba { display: flex; align-items: center; gap: 8px; font-size: 0.9rem; color: var(--ink); cursor: pointer; }
+.volba input { width: 18px; height: 18px; accent-color: var(--accent); margin: 0; padding: 0; flex: none; }
+.hak { font-weight: 700; letter-spacing: 0; }
+.prepinac {
+  align-self: flex-start; display: inline-flex; align-items: center; gap: 8px;
+  border: 1.5px solid var(--line); background: var(--bg); color: var(--ink); border-radius: 999px;
+  padding: 6px 14px 6px 8px; font: 600 0.9rem var(--font-body);
+}
+.prepinac:hover { border-color: var(--accent); }
+.prepinac:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.prepinac .spinac { width: 34px; height: 20px; border-radius: 999px; background: var(--line); position: relative; flex: none; transition: background 120ms; }
+.prepinac .spinac::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--surface); box-shadow: 0 1px 2px rgba(0,0,0,.25); transition: transform 120ms; }
+.prepinac[aria-pressed="true"] { border-color: var(--accent); }
+.prepinac[aria-pressed="true"] .spinac { background: var(--accent); }
+.prepinac[aria-pressed="true"] .spinac::after { transform: translateX(14px); }
+.prepinac .stav-prepinaca { color: var(--muted); font-weight: 700; }
+.prepinac[aria-pressed="true"] .stav-prepinaca { color: var(--accent); }
+.prepinac .pocet { color: var(--muted); font-variant-numeric: tabular-nums; }
+.prepinac .pocet:empty { display: none; }
+
+/* --- dialóg na načítanie slovníka --- */
+.dialog {
+  width: min(520px, calc(100% - 32px)); max-height: calc(100% - 32px); overflow: auto;
+  border: 1px solid var(--line); border-radius: 16px; padding: 22px;
+  background: var(--surface); color: var(--ink);
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.25);
+}
+.dialog::backdrop { background: rgba(10, 20, 18, 0.55); }
+.dialog h2 { font: 800 1.35rem/1.2 var(--font-display); margin: 0 0 12px; }
+.dialog ol { margin: 0 0 16px; padding-left: 1.4em; display: flex; flex-direction: column; gap: 8px; }
+.dialog a { color: var(--accent); font-weight: 600; overflow-wrap: anywhere; }
+.vyber {
+  display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center;
+  border: 2px dashed var(--line); border-radius: 12px; padding: 18px 14px; background: var(--bg); cursor: pointer;
+}
+.vyber:hover, .vyber.nad { border-color: var(--accent); }
+.vyber:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent); }
+.vyber input { max-width: 100%; font: inherit; }
+.vyber .tip { font-size: 0.85rem; color: var(--muted); }
+#stavSlovnika { margin: 12px 0 0; font-size: 0.9rem; min-height: 1.4em; }
+#stavSlovnika.chyba { color: var(--bad); font-weight: 600; }
+#stavSlovnika.ok { color: var(--ok); font-weight: 600; }
+.dialog-akcie { display: flex; justify-content: flex-end; margin-top: 16px; }
+.btn.druhy { background: transparent; color: var(--ink); border: 1.5px solid var(--line); padding: 8px 16px; }
+.btn.druhy:hover { border-color: var(--accent); }
+.slovnik-riadok { margin: -12px 0 0; font-size: 0.85rem; }
+.verzia { margin-left: 0.4em; font: 600 0.85rem var(--font-body); letter-spacing: 0; color: var(--muted); white-space: nowrap; }
+.disclaimer { margin: 0; font-size: 0.75rem; line-height: 1.45; color: var(--muted); }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>Pomocník pre Scrabble<span class="verzia">v1.1</span></h1>
+      <p>Overte slovo alebo zistite, aké slová zložíte z písmen na stojane.</p>
+      <div class="karty" role="tablist" aria-label="Režim">
+        <button class="karta" type="button" role="tab" id="karta-overovac" aria-controls="overovac" aria-selected="true">Overiť slovo</button>
+        <button class="karta" type="button" role="tab" id="karta-skladac" aria-controls="skladac" aria-selected="false" tabindex="-1">Zložiť slová</button>
+      </div>
+    </header>
+
+    <div class="panel" id="overovac" role="tabpanel" aria-labelledby="karta-overovac">
+      <form class="card" id="oForm" autocomplete="off">
+      <label class="lbl" for="slovo">Slovo alebo viac slov</label>
+      <div class="row">
+        <input id="slovo" name="slovo" type="text" value="kôň" spellcheck="false" autocapitalize="characters" enterkeyhint="done" aria-describedby="oNapoveda">
+        <button class="btn" type="submit">Overiť</button>
+      </div>
+      <div class="keys" id="oKeys" aria-label="Písmená s diakritikou"></div>
+      <p class="hint" id="oNapoveda">Viac slov oddeľte medzerou. Znak <code>?</code> nahrádza ľubovoľné písmeno (žolík), napríklad <code>ma?a</code>.</p>
+    </form>
+
+    <section id="oVysledok" aria-live="polite"></section>
+
+    <section class="card" aria-labelledby="hist-nadpis">
+      <div class="hist-head">
+        <h2 id="hist-nadpis">Overené slová</h2>
+        <button class="linkbtn" type="button" id="vymaz" hidden>Vymazať</button>
+      </div>
+      <div class="chips" id="historia"></div>
+    </section>
+    </div>
+
+    <div class="panel" id="skladac" role="tabpanel" aria-labelledby="karta-skladac" hidden>
+      <form class="card" id="form" autocomplete="off">
+      <label class="lbl" for="pismena">Písmená na stojane</label>
+      <div class="row">
+        <input id="pismena" name="pismena" type="text" value="esotkan" spellcheck="false" autocapitalize="characters" enterkeyhint="search" aria-describedby="napoveda">
+      </div>
+      <div class="stojan" id="stojan" aria-hidden="true"></div>
+      <div class="keys" id="keys" aria-label="Písmená s diakritikou"></div>
+      <div class="pole">
+        <label class="lbl" for="doska">Písmená na doske (nepovinné)</label>
+        <input id="doska" name="doska" type="text" value="" placeholder="napr. 3N0 2ST1 R" spellcheck="false" autocapitalize="characters">
+        <button type="button" class="prepinac" id="kolme" aria-pressed="true" title="Zapína a vypína výsledky, pri ktorých jedno písmeno slova kolmo predĺži skupinu na doske">
+          <span class="spinac" aria-hidden="true"></span><span>Kolmé dokladanie</span><span class="stav-prepinaca" id="kolmeStav">zapnuté</span><span class="pocet" id="kolmePocet"></span>
+        </button>
+      </div>
+      <div class="polia">
+        <div class="pole">
+          <label class="lbl" for="zoradenie">Zoradiť</label>
+          <select id="zoradenie" name="zoradenie">
+            <option value="body" selected>podľa bodov</option>
+            <option value="dlzka">podľa dĺžky</option>
+          </select>
+        </div>
+        <div class="pole">
+          <label class="lbl" for="minimum">Najkratšie slovo</label>
+          <select id="minimum" name="minimum">
+            <option value="2" selected>2 písmená</option>
+            <option value="3">3 písmená</option>
+            <option value="4">4 písmená</option>
+            <option value="5">5 písmen</option>
+            <option value="6">6 písmen</option>
+            <option value="7">7 písmen</option>
+            <option value="8">8 písmen</option>
+            <option value="9">9 písmen</option>
+          </select>
+        </div>
+      </div>
+      <p class="hint" id="napoveda">Znak <code>?</code> je žolík (prázdny kameň). Na doske môžete zadať viac voľných písmen alebo skupín oddelených medzerou, napríklad <code>R ST Ô</code>. Každú skupinu preskúmam zvlášť a jej písmená musia byť v slove za sebou. Číslo pred skupinou je najviac voľných polí pred ňou, číslo za skupinou najviac polí za ňou: <code>3N0</code> dovolí najviac 3 písmená pred N a nič za ním, <code>2ST</code> najviac 2 pred ST a za ním ľubovoľne. Bez čísla nie je obmedzenie. Pri kolmom dokladaní je celé slovo zo stojana a jedno jeho písmeno vytvorí so skupinou platné krížové slovo: Šípky ukazujú na písmeno, ktoré skupinu dopĺňa: <code>L&lt;OS&lt;OVÍ</code> znamená, že L pred OS dá LOS a zároveň kolmo dá slovo LOVÍ, <code>K&gt;OS&gt;ARMA</code>, že A za OS dá OSA a zároveň kolmo KARMA</p>
+    </form>
+
+    <section id="vysledok" class="card" aria-live="polite"></section>
+    </div>
+
+    <footer id="pata">Slovník zatiaľ nie je načítaný.</footer>
+    <p class="slovnik-riadok"><button class="linkbtn" type="button" id="otvorDialog">Načítať slovník</button></p>
+    <p class="disclaimer">Táto aplikácia je neoficiálna pomôcka pre hru Scrabble. SCRABBLE® je registrovaná ochranná známka spoločnosti Mattel, Inc. Aplikácia pracuje s databázou EL-SINO Slovenského spolku Scrabble (dáta nie sú súčasťou tejto stránky, nahráva si ich sám používateľ). Kód vznikol s pomocou Claude Opus 5.5 High výhradne na základe nezávislej analýzy štruktúry verejne dostupného dátového súboru slsl.dat. Tento projekt nie je nijako spojený so spoločnosťou Mattel ani so Slovenským spolkom Scrabble.</p>
+  </div>
+
+  <!-- Slovník: binárny súbor programu El Siňo (DAWG, 32-bitové položky); používateľ ho stiahne a vyberie sám. -->
+  <dialog class="dialog" id="dialogSlovnika" aria-labelledby="dialogNadpis" aria-describedby="dialogPostup">
+    <h2 id="dialogNadpis">Načítajte slovník</h2>
+    <ol id="dialogPostup">
+      <li>Otvorte stránku <a href="https://www.hramescrabble.sk/web39/index.php/el-sino" target="_blank" rel="noopener noreferrer">https://www.hramescrabble.sk/web39/index.php/el-sino</a>.</li>
+      <li>Stiahnite odtiaľ aktuálny súbor so slovníkom a uložte ho na disk.</li>
+      <li>Uložený súbor vyberte nižšie alebo ho sem pretiahnite.</li>
+    </ol>
+    <label class="vyber" id="vyberSlovnika">
+      <span>Súbor so slovníkom</span>
+      <input id="suborSlovnika" type="file">
+      <span class="tip">Súbor sa spracuje iba v tomto prehliadači, nikam sa neodosiela.</span>
+    </label>
+    <p id="stavSlovnika" role="status" aria-live="polite"></p>
+    <div class="dialog-akcie">
+      <button class="btn druhy" type="button" id="zavriDialog">Zavrieť</button>
+    </div>
+  </dialog>
+  <script>
+(() => {
+  "use strict";
+  const stav = document.getElementById("stavSlovnika");
+  const vstup = document.getElementById("suborSlovnika");
+  const dialog = document.getElementById("dialogSlovnika");
+  const vyber = document.getElementById("vyberSlovnika");
+  const odberatelia = [];
+  let aktualny = null;
+  let generacia = 0;
+
+  /*
+   * Formát slsl.dat:
+   * - pole 32-bitových little-endian čísel; každé je 9-miestne desiatkové číslo s číslicami d8…d0,
+   * - písmeno: 10*d4 + d1, plus 100, ak je (d7 mod 5) nepárne,
+   * - d7 = 5*(koniec slova) + 2*(posledná položka zoznamu) + (horný bit písmena),
+   * - uložený ukazovateľ = číslice d8 d6 d5 d3 d2 d0; 0 = bez pokračovania,
+   *   skutočný index zoznamu pokračovaní = uložený ukazovateľ − K[index položky mod 10],
+   * - koreň (prvé písmená) je zoznam od indexu 0.
+   * Kódy písmen: 1–26 = A–Z, 128–159 = bajt (kód + 96) v kódovaní cp1250, 74 = Š, 77 = Ť, 78 = Ž, 124 = Ľ.
+   */
+  const K = [18, 6, 85, 9, 28, 54, 14, 75, 3, 13];
+  const CP1250_E0 = "ŕáâăäĺćçčéęëěíîďđńňóôőö÷řůúűüýţ˙";
+  const SPECIALNE = { 74: "Š", 77: "Ť", 78: "Ž", 124: "Ľ" };
+  const PISMENA = new Array(160).fill(null);
+  for (let k = 1; k <= 26; k++) PISMENA[k] = String.fromCharCode(64 + k);
+  for (let k = 128; k < 160; k++) PISMENA[k] = CP1250_E0[k - 128].toLocaleUpperCase("sk");
+  for (const [k, ch] of Object.entries(SPECIALNE)) PISMENA[k] = ch;
+
+  // Výstup má rovnaký tvar ako predtým index z TXT: koreň na indexe 1, index 0 je prázdny (0 = bez pokračovania).
+  function dekoduj(buffer) {
+    if (buffer.byteLength < 4 || buffer.byteLength % 4) throw new Error("Súbor nemá veľkosť násobku 4 bajtov");
+    const dv = new DataView(buffer);
+    const n = buffer.byteLength / 4;
+    const ptr = new Int32Array(n + 1), koniec = new Uint8Array(n + 1), posledny = new Uint8Array(n + 1);
+    const znak = new Array(n + 1).fill("");
+    posledny[0] = 1;
+    for (let i = 0; i < n; i++) {
+      const v = dv.getUint32(i * 4, true);
+      if (v === 0) { posledny[i + 1] = 1; continue; } // výplň a nepoužité položky
+      if (v >= 1e9) throw new Error(`Neplatná položka ${i}`);
+      const c = (r) => Math.floor(v / r) % 10;
+      const d7 = c(1e7), priznaky = d7 % 5;
+      const kod = (priznaky % 2) * 100 + c(1e4) * 10 + c(10);
+      const ulozeny = c(1e8) * 1e5 + c(1e6) * 1e4 + c(1e5) * 1e3 + c(1e3) * 100 + c(100) * 10 + (v % 10);
+      const j = i + 1;
+      znak[j] = (kod > 0 && kod < 160 && PISMENA[kod]) || "";
+      koniec[j] = d7 >= 5 ? 1 : 0;
+      posledny[j] = priznaky >= 2 ? 1 : 0;
+      if (ulozeny) {
+        const ciel = ulozeny - K[i % 10];
+        if (ciel < 0 || ciel >= n) throw new Error(`Ukazovateľ mimo súboru v položke ${i}`);
+        ptr[j] = ciel + 1;
+      }
+    }
+    // počet slov a kontrola dosiahnuteľných položiek (zoznamy sú zdieľané, preto s pamäťou)
+    const pamat = new Map();
+    const pocetOd = (zac) => {
+      if (pamat.has(zac)) return pamat.get(zac);
+      let s = 0;
+      for (let i = zac; ; i++) {
+        if (i > n) throw new Error("Zoznam bez ukončenia");
+        if (!znak[i]) throw new Error(`Neznámy kód písmena v položke ${i - 1}`);
+        s += koniec[i];
+        if (ptr[i]) s += pocetOd(ptr[i]);
+        if (posledny[i]) break;
+      }
+      pamat.set(zac, s);
+      return s;
+    };
+    const pocet = pocetOd(1);
+    if (!pocet) throw new Error("Súbor neobsahuje žiadne slová");
+    return { ptr, koniec, posledny, znak, pocet };
+  }
+
+  function hlasenie(text, trieda) {
+    stav.textContent = text;
+    stav.className = trieda || "";
+  }
+  function oznamChybu(subor, err) {
+    hlasenie(`Súbor „${subor.name}“ sa nedá použiť ako slovník (${err.message}). Skontrolujte, či ste vybrali stiahnutý súbor so slovníkom.`, "chyba");
+    if (!aktualny) document.getElementById("pata").textContent = "Slovník zatiaľ nie je načítaný.";
+  }
+  function nastav(buffer, nazov) {
+    const data = dekoduj(buffer);
+    aktualny = data;
+    for (const fn of odberatelia) fn(data);
+    hlasenie(`Načítaný ${nazov}: ${data.pocet.toLocaleString("sk")} slov.`, "ok");
+    document.getElementById("otvorDialog").textContent = "Načítať iný slovník";
+  }
+  window.ElSinoDat = {
+    priNacitani(fn) { odberatelia.push(fn); if (aktualny) fn(aktualny); }
+  };
+
+  async function nacitajSubor(subor) {
+    if (!subor) return;
+    const pokus = ++generacia;
+    hlasenie("Načítavam " + subor.name + "…");
+    try {
+      const buffer = await subor.arrayBuffer();
+      if (pokus !== generacia) return;
+      nastav(buffer, subor.name);
+      if (dialog.open) dialog.close();
+    } catch (err) { if (pokus === generacia) oznamChybu(subor, err); }
+  }
+
+  function otvor() {
+    if (dialog.open) return;
+    if (!aktualny) hlasenie("");
+    vstup.value = "";
+    if (typeof dialog.showModal === "function") dialog.showModal();
+    else dialog.setAttribute("open", "");
+  }
+
+  vstup.addEventListener("change", () => nacitajSubor(vstup.files[0]));
+  // pretiahnutie súboru do rámčeka
+  for (const typ of ["dragenter", "dragover"]) vyber.addEventListener(typ, (e) => { e.preventDefault(); vyber.classList.add("nad"); });
+  for (const typ of ["dragleave", "drop"]) vyber.addEventListener(typ, () => vyber.classList.remove("nad"));
+  vyber.addEventListener("drop", (e) => { e.preventDefault(); nacitajSubor(e.dataTransfer.files[0]); });
+  // súbor pustený mimo rámčeka nesmie prehliadač otvoriť namiesto aplikácie
+  for (const typ of ["dragover", "drop"]) window.addEventListener(typ, (e) => e.preventDefault());
+
+  document.getElementById("zavriDialog").addEventListener("click", () => dialog.close());
+  document.getElementById("otvorDialog").addEventListener("click", otvor);
+  dialog.addEventListener("close", () => {
+    if (!aktualny) document.getElementById("pata").textContent = "Slovník zatiaľ nie je načítaný. Kliknite na „Načítať slovník“.";
+  });
+
+  otvor();
+})();
+  </script>
+<!-- overovač -->
+  <script>(() => {
+
+// Overovač slov – vyhľadávanie v strome dekódovanom zo slsl.dat.
+//
+"use strict";
+
+const Slovnik = (() => {
+
+
+  function vytvor(data) {
+    const { ptr, koniec, posledny, znak } = data;
+
+    function najdi(uzol, ch) {
+      for (let i = uzol; ; i++) {
+        if (znak[i] === ch) return i;
+        if (posledny[i]) return 0;
+      }
+    }
+
+    function jePlatne(slovo) {
+      let uzol = 1;
+      for (let k = 0; k < slovo.length; k++) {
+        const i = najdi(uzol, slovo[k]);
+        if (!i) return false;
+        if (k === slovo.length - 1) return koniec[i] === 1;
+        uzol = ptr[i];
+        if (!uzol) return false;
+      }
+      return false;
+    }
+
+    // vzor s '?' ako žolíkom; vráti nanajvýš max slov, zoradených podľa slovenskej abecedy
+    function hladajVzor(vzor, max) {
+      const out = [];
+      const krok = (uzol, k, prefix) => {
+        for (let i = uzol; out.length < max; i++) {
+          const ch = znak[i];
+          if (vzor[k] === "?" || vzor[k] === ch) {
+            if (k === vzor.length - 1) { if (koniec[i]) out.push(prefix + ch); }
+            else if (ptr[i]) krok(ptr[i], k + 1, prefix + ch);
+          }
+          if (posledny[i]) break;
+        }
+      };
+      krok(1, 0, "");
+      return out.sort((a, b) => a.localeCompare(b, "sk"));
+    }
+
+    function pocetSlov() {
+      let n = 0;
+      const zas = [1];
+      while (zas.length) {
+        for (let i = zas.pop(); ; i++) {
+          if (koniec[i]) n++;
+          if (ptr[i]) zas.push(ptr[i]);
+          if (posledny[i]) break;
+        }
+      }
+      return n;
+    }
+
+    return { jePlatne, hladajVzor, pocetSlov };
+  }
+
+  return { vytvor };
+})();
+
+
+if (typeof document !== "undefined") (() => {
+  const PISMENA = "ÁÄČĎÉÍĹĽŇÓÔŔŠŤÚÝŽ".split("");
+  const PRIKLADY = ["MAMA", "OTCOVHO", "XYZ"];
+  const MAX_ZHOD = 400;
+  const KLUC_HISTORIE = "elsino-historia";
+  let sl = null;
+  let historia = [];
+
+  const $ = (id) => document.getElementById(id);
+  const vstup = $("slovo"), vysl = $("oVysledok"), hist = $("historia");
+
+  const normalizuj = (s) => s.toLocaleUpperCase("sk").replace(/[_*]/g, "?");
+  const rozdel = (s) => normalizuj(s).split(/[\s,;]+/).map((w) => w.replace(/[^\p{L}?]/gu, "")).filter(Boolean);
+
+  function el(tag, trieda, text) {
+    const e = document.createElement(tag);
+    if (trieda) e.className = trieda;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+
+  function kamene(slovo) {
+    const d = el("div", "tiles");
+    for (const ch of slovo) d.append(el("span", ch === "?" ? "tile blank" : "tile", ch === "?" ? "" : ch));
+    return d;
+  }
+
+  function verdikt(trieda, stav, slovo, pozn) {
+    const box = el("div", "verdikt " + trieda);
+    box.append(el("div", "stav", stav));
+    if (slovo) box.append(kamene(slovo));
+    if (pozn) box.append(el("p", "pozn", pozn));
+    return box;
+  }
+
+  function poznamkaK(slovo, ok) {
+    if (ok) return null;
+    if (slovo.length < 2) return "Slovník obsahuje slová s dĺžkou 2 až 9 písmen.";
+    if (slovo.length > 9) return "Slovník obsahuje len slová do 9 písmen, dlhšie slová nevie overiť.";
+    return "Toto slovo v slovníku nie je.";
+  }
+
+  const sklon = (n) => (n === 1 ? "zhoda" : n >= 2 && n <= 4 ? "zhody" : "zhôd");
+
+  function vyhodnot() {
+    vysl.replaceChildren();
+    if (!sl) { vysl.append(verdikt("info", "Slovník nie je načítaný", null, "Kliknite dole na „Načítať slovník“ a vyberte stiahnutý súbor so slovníkom.")); return; }
+    const slova = rozdel(vstup.value);
+    if (!slova.length) { vysl.append(verdikt("info", "Napíšte slovo", null, "Výsledok sa zobrazí počas písania.")); return; }
+
+    if (slova.length === 1 && slova[0].includes("?")) {
+      const vzor = slova[0];
+      const zhody = vzor.length > 9 ? [] : sl.hladajVzor(vzor, MAX_ZHOD);
+      const nadpis = zhody.length ? `${zhody.length >= MAX_ZHOD ? MAX_ZHOD + "+" : zhody.length} ${sklon(zhody.length)}` : "Žiadna zhoda";
+      const box = verdikt(zhody.length ? "ok" : "bad", nadpis, vzor, zhody.length ? null : "Pre tento vzor slovník nemá žiadne slovo.");
+      if (zhody.length) {
+        const z = el("div", "zhody");
+        for (const w of zhody) z.append(el("span", null, w));
+        box.append(z);
+      }
+      vysl.append(box);
+      return;
+    }
+
+    if (slova.length === 1) {
+      const w = slova[0], ok = sl.jePlatne(w);
+      vysl.append(verdikt(ok ? "ok" : "bad", ok ? "Platné slovo" : "Neplatné slovo", w, poznamkaK(w, ok)));
+      return;
+    }
+
+    const vysledky = slova.map((w) => [w, !w.includes("?") && sl.jePlatne(w)]);
+    const zle = vysledky.filter(([, ok]) => !ok).length;
+    vysl.append(verdikt(zle ? "bad" : "ok", zle ? `Neplatné: ${zle} z ${vysledky.length}` : "Všetky slová sú platné", null, null));
+    const ul = el("ul", "zoznam");
+    for (const [w, ok] of vysledky) {
+      const li = el("li");
+      li.append(el("span", "w", w), el("span", "pill " + (ok ? "ok" : "bad"), ok ? "platné" : "neplatné"));
+      ul.append(li);
+    }
+    vysl.append(ul);
+  }
+
+  // história (uložená v prehliadači; ak localStorage nie je dostupný, funguje len počas otvorenia)
+  function nacitajHistoriu() {
+    try { historia = JSON.parse(localStorage.getItem(KLUC_HISTORIE) || "[]"); } catch { historia = []; }
+    if (!Array.isArray(historia)) historia = [];
+  }
+  function ulozHistoriu() {
+    try { localStorage.setItem(KLUC_HISTORIE, JSON.stringify(historia)); } catch { /* nevadí */ }
+  }
+  function pridajDoHistorie() {
+    if (!sl) return;
+    for (const w of rozdel(vstup.value)) {
+      if (w.includes("?")) continue;
+      historia = historia.filter((h) => h.w !== w);
+      historia.unshift({ w, ok: sl.jePlatne(w) });
+    }
+    historia = historia.slice(0, 30);
+    ulozHistoriu();
+    kresliHistoriu();
+  }
+  function kresliHistoriu() {
+    hist.replaceChildren();
+    const prazdna = historia.length === 0;
+    $("vymaz").hidden = prazdna;
+    if (prazdna) hist.append(el("p", "hint", "Slová overené tlačidlom Overiť alebo klávesom Enter sa uložia sem. Na skúšku:"));
+    const polozky = prazdna ? (sl ? PRIKLADY.map((w) => ({ w, ok: sl.jePlatne(w) })) : []) : historia;
+    for (const { w, ok } of polozky) {
+      const b = el("button", "chip");
+      b.type = "button";
+      b.append(el("span", "dot " + (ok ? "ok" : "bad")), w);
+      b.setAttribute("aria-label", `${w}: ${ok ? "platné" : "neplatné"}`);
+      b.addEventListener("click", () => { vstup.value = w; vyhodnot(); vstup.focus(); });
+      hist.append(b);
+    }
+  }
+
+  // tlačidlá s diakritikou
+  for (const ch of PISMENA) {
+    const b = el("button", "key", ch);
+    b.type = "button";
+    b.setAttribute("aria-label", "Vložiť " + ch);
+    b.addEventListener("click", () => {
+      const a = vstup.selectionStart ?? vstup.value.length, e = vstup.selectionEnd ?? a;
+      vstup.value = vstup.value.slice(0, a) + ch + vstup.value.slice(e);
+      vstup.focus();
+      vstup.setSelectionRange(a + 1, a + 1);
+      vyhodnot();
+    });
+    $("oKeys").append(b);
+  }
+
+  vstup.addEventListener("input", vyhodnot);
+  $("oForm").addEventListener("submit", (e) => { e.preventDefault(); vyhodnot(); pridajDoHistorie(); vstup.select(); });
+  $("vymaz").addEventListener("click", () => { historia = []; ulozHistoriu(); kresliHistoriu(); });
+
+  nacitajHistoriu();
+  vyhodnot();
+
+  window.ElSinoDat.priNacitani((data) => {
+    try {
+      sl = Slovnik.vytvor(data);
+    } catch (err) {
+      $("pata").textContent = "Slovník sa nepodarilo načítať: " + err.message + ".";
+    }
+    vyhodnot();
+    kresliHistoriu();
+  });
+})();
+
+})();</script>
+  <!-- skladač -->
+  <script>(() => {
+
+// Skladač slov El Siňo – nájde všetky slová zo slovníka, ktoré sa dajú zložiť z písmen na stojane.
+//
+"use strict";
+
+const Slovnik = (() => {
+  const MAX_DLZKA = 9;
+
+  // Bodové hodnoty oficiálnej slovenskej sady (100 kameňov, 2 žolíky po 0 b.).
+  // Písmená mimo sady (Q, W, Ö, Ü …) sa dajú zahrať len žolíkom, preto 0 b.
+  const HODNOTY = {};
+  for (const [b, pismena] of [
+    [1, "AOEINRSTV"], [2, "MDKLP"], [3, "JU"], [4, "BÁCHYZ"],
+    [5, "ČÍŠÝŽ"], [7, "ÉĽŤÚ"], [8, "ĎFGŇÔ"], [10, "ÄĹÓŔX"],
+  ]) for (const ch of pismena) HODNOTY[ch] = b;
+  const BONUS_VSETKY = 50;  // za použitie všetkých 7 kameňov zo stojana
+  const KAMENOV_NA_STOJANE = 7;
+  const hodnota = (ch) => HODNOTY[ch] || 0;
+
+
+  const spocitaj = (pismena) => {
+    const m = new Map();
+    for (const ch of pismena) m.set(ch, (m.get(ch) || 0) + 1);
+    return m;
+  };
+
+  // Rozdelí písmená na kamene zo stojana: vráti pole príznakov „žolík“ alebo null, ak sa nedá.
+  // Skutočné kamene majú prednosť; žolík pokryje len písmená, ktoré na stojane chýbajú.
+  // Ktoré písmeno pokryje žolík, je tým dané jednoznačne, takže aj body sú jednoznačné.
+  function priradZoliky(pismena, pocty, zoliky) {
+    const zostatok = new Map(pocty);
+    const vysl = [];
+    for (const ch of pismena) {
+      const c = zostatok.get(ch) || 0;
+      if (c > 0) { zostatok.set(ch, c - 1); vysl.push(false); }
+      else if (zoliky > 0) { zoliky--; vysl.push(true); }
+      else return null;
+    }
+    return vysl;
+  }
+
+  function body(slovo, zolik, kamenovPouzitych, kamenov) {
+    let s = 0;
+    for (let i = 0; i < slovo.length; i++) if (!zolik[i]) s += hodnota(slovo[i]);
+    const bonus = kamenov === KAMENOV_NA_STOJANE && kamenovPouzitych === KAMENOV_NA_STOJANE ? BONUS_VSETKY : 0;
+    return { body: s + bonus, bonus };
+  }
+
+  function vytvor(data) {
+    const { ptr, koniec, posledny, znak } = data;
+
+    // Všetky slová zložiteľné z multimnožiny písmen (pocty) a zadaného počtu žolíkov.
+    function zloz(pocty, zoliky, limit) {
+      const out = [];
+      const p = new Map(pocty);
+      let z = zoliky;
+      const krok = (uzol, prefix) => {
+        for (let i = uzol; out.length < limit; i++) {
+          const ch = znak[i];
+          const c = p.get(ch) || 0;
+          let pouzity = 0; // 1 = skutočné písmeno, 2 = žolík
+          if (c > 0) { p.set(ch, c - 1); pouzity = 1; }
+          else if (z > 0) { z--; pouzity = 2; }
+          if (pouzity) {
+            const w = prefix + ch;
+            if (koniec[i] && w.length >= 2) out.push(w);
+            if (ptr[i] && w.length < MAX_DLZKA) krok(ptr[i], w);
+            if (pouzity === 1) p.set(ch, c); else z++;
+          }
+          if (posledny[i]) break;
+        }
+      };
+      krok(1, "");
+      return out;
+    }
+
+    /**
+     * stojan: reťazec písmen (veľké), '?' = žolík; moznost: { pismena, pred, za, zapis } z rozoberDosku
+     * (pismena musia byť v slove za sebou, pred/za = najviac písmen pred/za nimi) alebo reťazec ("" = bez dosky).
+     * pravyUhol: navyše slová len zo stojana, ktoré jedným písmenom doložia skupinu na doske kolmo
+     * (písmeno + skupina alebo skupina + písmeno musí byť platné slovo, napr. S + EX = SEX pri STROM; zápis S<EX<TROM).
+     * Vráti { vysledky: [{ slovo, zolik, doska, cez, vsetky, body, bonus, hak? }], orezane }.
+     */
+    function hladaj(stojan, moznost, limit = 20000, pravyUhol = false) {
+      if (typeof moznost === "string") moznost = { pismena: moznost, pred: Infinity, za: Infinity, zapis: moznost };
+      const doska = moznost.pismena;
+      const zoliky = [...stojan].filter((c) => c === "?").length;
+      const pismena = [...stojan].filter((c) => c !== "?");
+      const pocty = spocitaj(pismena);
+      const kamenov = pismena.length + zoliky;
+      const kandidati = zloz(spocitaj([...pismena, ...doska]), zoliky, limit);
+      const out = [];
+
+      for (const slovo of kandidati) {
+        if (!doska) {
+          const zolik = priradZoliky(slovo, pocty, zoliky);
+          const b = body(slovo, zolik, slovo.length, kamenov);
+          out.push({ slovo, zolik, doska: Array(slovo.length).fill(false), cez: "", vsetky: slovo.length === kamenov, ...b });
+          continue;
+        }
+        // doska: skúsime každý výskyt; zvyšok slova musí byť zo stojana (aspoň jeden kameň)
+        let najlepsie = null;
+        for (let k = slovo.indexOf(doska); k >= 0; k = slovo.indexOf(doska, k + 1)) {
+          if (k > moznost.pred || slovo.length - k - doska.length > moznost.za) continue; // obmedzenie polí
+          const zvysok = slovo.slice(0, k) + slovo.slice(k + doska.length);
+          if (!zvysok) continue;
+          const z = priradZoliky(zvysok, pocty, zoliky);
+          if (!z) continue;
+          const zolik = [], naDoske = [];
+          let j = 0;
+          for (let t = 0; t < slovo.length; t++) {
+            const d = t >= k && t < k + doska.length;
+            naDoske.push(d);
+            zolik.push(d ? false : z[j++]);
+          }
+          const b = body(slovo, zolik, zvysok.length, kamenov);
+          if (!najlepsie || b.body > najlepsie.body) {
+            najlepsie = { slovo, zolik, doska: naDoske, cez: moznost.zapis, vsetky: zvysok.length === kamenov, ...b };
+          }
+        }
+        if (najlepsie) out.push(najlepsie);
+      }
+      let orezane = kandidati.length >= limit;
+      if (doska && pravyUhol) {
+        const r = hladajHak(moznost, pocty, zoliky, kamenov, limit);
+        orezane ||= r.orezane;
+        const index = new Map(out.map((v, i) => [v.slovo, i]));
+        for (const v of r.vysledky) {
+          const i = index.get(v.slovo);
+          if (i === undefined) { index.set(v.slovo, out.length); out.push(v); }
+          else if (v.body > out[i].body) out[i] = v;
+        }
+      }
+      return { vysledky: out, orezane };
+    }
+
+    // Je slovo v slovníku? (prechod stromom po písmenách)
+    function jePlatne(slovo) {
+      let uzol = 1;
+      for (let j = 0; j < slovo.length; j++) {
+        let nasiel = 0;
+        for (let i = uzol; ; i++) {
+          if (znak[i] === slovo[j]) { nasiel = i; break; }
+          if (posledny[i]) break;
+        }
+        if (!nasiel) return false;
+        if (j === slovo.length - 1) return koniec[nasiel] === 1;
+        uzol = ptr[nasiel];
+        if (!uzol) return false;
+      }
+      return false;
+    }
+
+    // Kolmé doloženie: celé hlavné slovo je zo stojana a jedno jeho písmeno L vytvorí so skupinou G
+    // krížové slovo L+G (písmeno pred skupinou, treba voľné pole pred ňou) alebo G+L (za skupinou).
+    function hladajHak(moznost, pocty, zoliky, kamenov, limit) {
+      const G = moznost.pismena;
+      const out = [];
+      if (moznost.pred < 1 && moznost.za < 1) return { vysledky: out, orezane: false };
+      // ktoré písmená sa dajú doložiť pred/za skupinu (žolík môže byť hocijaké písmeno, preto lenivo)
+      const cache = new Map();
+      const hak = (L, pred) => {
+        const k = (pred ? "<" : ">") + L;
+        if (!cache.has(k)) cache.set(k, (pred ? moznost.pred : moznost.za) >= 1 && jePlatne(pred ? L + G : G + L));
+        return cache.get(k);
+      };
+      let bodySkupiny = 0;
+      for (const ch of G) bodySkupiny += hodnota(ch);
+      const kandidati = zloz(pocty, zoliky, limit);
+      for (const slovo of kandidati) {
+        const zolik = priradZoliky(slovo, pocty, zoliky);
+        const hlavne = body(slovo, zolik, slovo.length, kamenov);
+        let naj = null;
+        for (let i = 0; i < slovo.length; i++) {
+          const L = slovo[i];
+          for (const pred of [true, false]) {
+            if (!hak(L, pred)) continue;
+            const krizoveBody = bodySkupiny + (zolik[i] ? 0 : hodnota(L));
+            const spolu = hlavne.body + krizoveBody;
+            if (!naj || spolu > naj.body) {
+              naj = {
+                slovo, zolik, doska: Array(slovo.length).fill(false), cez: moznost.zapis,
+                vsetky: slovo.length === kamenov, body: spolu, bonus: hlavne.bonus,
+                hak: { poz: i, pred, skupina: G, krizove: pred ? L + G : G + L, krizoveBody },
+              };
+            }
+          }
+        }
+        if (naj) out.push(naj);
+      }
+      return { vysledky: out, orezane: kandidati.length >= limit };
+    }
+
+    /** Viac možností na doske naraz; pri rovnakom slove ponechá variant s najviac bodmi. */
+    function hladajViac(stojan, moznosti, limit, pravyUhol = false) {
+      if (!moznosti.length) return hladaj(stojan, "", limit);
+      const naj = new Map();
+      let orezane = false;
+      for (const d of moznosti) {
+        const r = hladaj(stojan, d, limit, pravyUhol);
+        orezane ||= r.orezane;
+        for (const v of r.vysledky) {
+          const s = naj.get(v.slovo);
+          if (!s || v.body > s.body) naj.set(v.slovo, v);
+        }
+      }
+      return { vysledky: [...naj.values()], orezane };
+    }
+
+    // počet slov = počet ciest ku koncu slova (záznamy sú zdieľané, preto nestačí spočítať príznaky)
+    function pocetSlov() {
+      let n = 0;
+      const zas = [1];
+      while (zas.length) {
+        for (let i = zas.pop(); ; i++) {
+          if (koniec[i]) n++;
+          if (ptr[i]) zas.push(ptr[i]);
+          if (posledny[i]) break;
+        }
+      }
+      return n;
+    }
+
+    return { hladaj, hladajViac, jePlatne, pocetSlov };
+  }
+
+  /**
+   * Rozoberie pole „Písmená na doske“: skupiny oddelené medzerou, voliteľne s číslami okolo,
+   * napr. "3N0 2ST R" → [{ pismena:"N", pred:3, za:0, zapis:"3N0" }, ...]; chýbajúce číslo = bez obmedzenia.
+   */
+  function rozoberDosku(vstup) {
+    const vysledok = new Map();
+    for (const cast of vstup.normalize("NFC").toLocaleUpperCase("sk").split(/[\s,;]+/u).filter(Boolean)) {
+      const m = /^(\d*)(\p{L}+)(\d*)$/u.exec(cast);
+      if (!m) throw new Error(`Nerozumiem zápisu „${cast}“. Použite napríklad N, ST, 3N0 alebo 2ST1.`);
+      const pred = m[1] === "" ? Infinity : Number(m[1]);
+      const za = m[3] === "" ? Infinity : Number(m[3]);
+      const zapis = (m[1] === "" ? "" : pred) + m[2] + (m[3] === "" ? "" : za);
+      vysledok.set(zapis, { pismena: m[2], pred, za, zapis });
+    }
+    return [...vysledok.values()];
+  }
+
+  return { vytvor, hodnota, BONUS_VSETKY, rozoberDosku };
+})();
+
+
+if (typeof document !== "undefined") (() => {
+  const PISMENA = "ÁÄČĎÉÍĹĽŇÓÔŔŠŤÚÝŽ?".split("");
+  const MAX_STOJAN = 15;
+  let sl = null;
+  let posledneZameranie = null;
+  const KLUC_KOLME = "elsino-kolme";
+  let kolme = true;
+  try { kolme = localStorage.getItem(KLUC_KOLME) !== "0"; } catch { /* nevadí */ }
+
+  const $ = (id) => document.getElementById(id);
+  const vstup = $("pismena"), doskaVstup = $("doska"), kolmeTlacidlo = $("kolme"), minimum = $("minimum"), zoradenie = $("zoradenie"), vysl = $("vysledok");
+
+  const velke = (s) => s.toLocaleUpperCase("sk").replace(/[_*]/g, "?");
+  const stojanZ = () => [...velke(vstup.value).replace(/[^\p{L}?]/gu, "")].slice(0, MAX_STOJAN).join("");
+  const doskaZ = () => Slovnik.rozoberDosku(doskaVstup.value);
+
+  function el(tag, trieda, text) {
+    const e = document.createElement(tag);
+    if (trieda) e.className = trieda;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+
+  const sklonSlovo = (n) => (n === 1 ? "slovo" : n >= 2 && n <= 4 ? "slová" : "slov");
+  const sklonPismeno = (n) => (n === 1 ? "písmeno" : n >= 2 && n <= 4 ? "písmená" : "písmen");
+  const sklonBod = (n) => (n === 1 ? "bod" : n >= 2 && n <= 4 ? "body" : "bodov");
+
+  function kamen(ch) {
+    if (ch === "?") return el("span", "tile blank", "");
+    const t = el("span", "tile", ch);
+    t.append(el("sub", "hod", String(Slovnik.hodnota(ch))));
+    return t;
+  }
+
+  function kresliStojan(stojan) {
+    const s = $("stojan");
+    s.replaceChildren();
+    if (!stojan) { s.append(el("span", "prazdny", "Stojan je prázdny.")); return; }
+    for (const ch of stojan) s.append(kamen(ch));
+  }
+
+  function slovoEl(v) {
+    const e = el("span", "slovo" + (v.vsetky ? " dlhe" : ""));
+    // kolmé doloženie: šípky ukazujú na písmeno, ktoré skupinu z dosky dopĺňa:
+    // S<EX<TROM = S pred EX (SEX), S>EX>TROM = T za EX (EXT)
+    const hak = () => {
+      const h = el("span", "hak"), s = v.hak.pred ? "<" : ">";
+      h.append(s, el("span", "d", v.hak.skupina), s);
+      return h;
+    };
+    [...v.slovo].forEach((ch, i) => {
+      if (v.hak && !v.hak.pred && i === v.hak.poz) e.append(hak());
+      if (v.zolik[i]) e.append(el("span", "z", ch));
+      else if (v.doska[i]) e.append(el("span", "d", ch));
+      else e.append(ch);
+      if (v.hak && v.hak.pred && i === v.hak.poz) e.append(hak());
+    });
+    e.append(el("span", "b", String(v.body)));
+    let popis = `${v.body} ${sklonBod(v.body)}`;
+    if (v.bonus) popis += ` (vrátane bonusu ${v.bonus} za všetky kamene)`;
+    if (v.hak) popis += `, doložené v pravom uhle k ${v.cez}: krížové slovo ${v.hak.krizove} (${v.hak.krizoveBody} b. je už v súčte)`;
+    else if (v.cez) popis += `, cez písmená na doske ${v.cez}`;
+    e.title = popis;
+    return e;
+  }
+
+  function skupinaEl(nadpis, polozky) {
+    const s = el("div", "skupina");
+    s.append(el("h3", null, nadpis));
+    const slova = el("div", "slova");
+    for (const v of polozky) slova.append(slovoEl(v));
+    s.append(slova);
+    return s;
+  }
+
+  function vyhodnot() {
+    const stojan = stojanZ();
+    kresliStojan(stojan);
+    vysl.replaceChildren();
+    if (!sl) { vysl.append(el("div", "stav", "Slovník nie je načítaný"), el("p", "pozn", "Kliknite dole na „Načítať slovník“ a vyberte stiahnutý súbor so slovníkom.")); return; }
+    let moznosti;
+    try {
+      moznosti = doskaZ();
+      doskaVstup.removeAttribute("aria-invalid");
+    } catch (chyba) {
+      doskaVstup.setAttribute("aria-invalid", "true");
+      vysl.append(el("div", "stav", "Skontrolujte písmená na doske"), el("p", "pozn", chyba.message));
+      return;
+    }
+    if (!stojan) { vysl.append(el("div", "stav", "Napíšte písmená"), el("p", "pozn", "Výsledky sa zobrazia počas písania.")); return; }
+
+    const min = Number(minimum.value);
+    const { vysledky, orezane } = sl.hladajViac(stojan, moznosti, 20000, kolme);
+    const vys = vysledky.filter((v) => v.slovo.length >= min);
+    // koľko slov pribudne kolmým dokladaním (počíta sa aj pri vypnutom, aby bolo vidno, či sa oplatí zapnúť)
+    let navyse = 0;
+    if (moznosti.length) {
+      const ine = sl.hladajViac(stojan, moznosti, 20000, !kolme).vysledky.filter((v) => v.slovo.length >= min).length;
+      navyse = Math.abs(vys.length - ine);
+    }
+    $("kolmePocet").textContent = moznosti.length ? `+${navyse.toLocaleString("sk")} ${sklonSlovo(navyse)}` : "";
+    const abeceda = (a, b) => a.slovo.localeCompare(b.slovo, "sk");
+    const podlaBodov = zoradenie.value === "body";
+    vys.sort(podlaBodov
+      ? (a, b) => b.body - a.body || b.slovo.length - a.slovo.length || abeceda(a, b)
+      : (a, b) => b.slovo.length - a.slovo.length || b.body - a.body || abeceda(a, b));
+
+    const suhrn = el("div", "suhrn");
+    suhrn.append(el("div", "stav", vys.length ? `${vys.length.toLocaleString("sk")} ${sklonSlovo(vys.length)}` : "Žiadne slovo"));
+    if (vys.length) {
+      const top = vys.reduce((a, b) => (b.body > a.body ? b : a));
+      suhrn.append(el("span", "pozn", `najviac bodov: ${top.slovo} (${top.body})`));
+    }
+    vysl.append(suhrn);
+
+    if (!vys.length) {
+      vysl.append(el("p", "pozn", moznosti.length
+        ? (!kolme && navyse ? "Cez zadané písmená na doske sa nedá zložiť žiadne slovo. Zapnite kolmé dokladanie." : "Cez zadané písmená na doske sa nedá zložiť žiadne slovo. Skúste iné písmená na doske alebo kratšie slová.")
+        : "Z týchto písmen sa nedá zložiť žiadne slovo s požadovanou dĺžkou."));
+      return;
+    }
+
+    const leg = el("p", "legenda");
+    leg.append("Číslo pri slove sú body bez prémiových polí (žolík 0 b., za všetkých 7 kameňov zo stojana +50 b.). Podčiarknuté ");
+    leg.append(el("span", "z", "A"));
+    leg.append(" doplní žolík");
+    if (moznosti.length) { leg.append(", červené "); leg.append(el("span", "d", "A")); leg.append(" je na doske"); }
+    if (moznosti.length && kolme) {
+      leg.append(", ");
+      const h1 = el("span", "hak"); h1.append("S<", el("span", "d", "EX"), "<TROM"); leg.append(h1);
+      leg.append(" znamená, že S doloží EX v pravom uhle na SEX, ");
+      const h2 = el("span", "hak"); h2.append("S>", el("span", "d", "EX"), ">TROM"); leg.append(h2);
+      leg.append(" že T doloží EX na EXT (body oboch slov sa sčítajú)");
+    }
+    leg.append(". Zvýraznené slová použijú všetky kamene zo stojana.");
+    vysl.append(leg);
+
+    if (moznosti.length > 1) {
+      const p = el("div", "moznosti");
+      for (const d of moznosti) {
+        const n = vys.filter((v) => v.cez === d.zapis).length;
+        p.append(el("span", "moznost" + (n ? "" : " nic"), `${d.zapis}: ${n}`));
+      }
+      vysl.append(p);
+    }
+
+    if (podlaBodov) {
+      // skupiny podľa počtu bodov
+      let i = 0;
+      while (i < vys.length) {
+        const b = vys[i].body;
+        let j = i;
+        while (j < vys.length && vys[j].body === b) j++;
+        vysl.append(skupinaEl(`${b} ${sklonBod(b)} · ${j - i}`, vys.slice(i, j)));
+        i = j;
+      }
+    } else {
+      let i = 0;
+      while (i < vys.length) {
+        const d = vys[i].slovo.length;
+        let j = i;
+        while (j < vys.length && vys[j].slovo.length === d) j++;
+        vysl.append(skupinaEl(`${d} ${sklonPismeno(d)} · ${j - i}`, vys.slice(i, j)));
+        i = j;
+      }
+    }
+    if (orezane) vysl.append(el("p", "pozn", "Výsledkov je veľmi veľa, zobrazená je len časť. Ubrajte žolíky alebo zvýšte najkratšiu dĺžku slova."));
+  }
+
+  for (const ch of PISMENA) {
+    const b = el("button", "key", ch);
+    b.type = "button";
+    b.setAttribute("aria-label", ch === "?" ? "Vložiť žolík" : "Vložiť " + ch);
+    b.addEventListener("mousedown", (e) => e.preventDefault()); // nech zostane fokus v poli
+    b.addEventListener("click", () => {
+      const pole = posledneZameranie || vstup;
+      const a = pole.selectionStart ?? pole.value.length, e = pole.selectionEnd ?? a;
+      pole.value = pole.value.slice(0, a) + ch + pole.value.slice(e);
+      pole.focus();
+      pole.setSelectionRange(a + 1, a + 1);
+      vyhodnot();
+    });
+    $("keys").append(b);
+  }
+
+  for (const pole of [vstup, doskaVstup]) {
+    pole.addEventListener("input", vyhodnot);
+    pole.addEventListener("focus", () => { posledneZameranie = pole; });
+  }
+  minimum.addEventListener("change", vyhodnot);
+  function kresliKolme() {
+    kolmeTlacidlo.setAttribute("aria-pressed", String(kolme));
+    $("kolmeStav").textContent = kolme ? "zapnuté" : "vypnuté";
+  }
+  kolmeTlacidlo.addEventListener("click", () => {
+    kolme = !kolme;
+    try { localStorage.setItem(KLUC_KOLME, kolme ? "1" : "0"); } catch { /* nevadí */ }
+    kresliKolme();
+    vyhodnot();
+  });
+  kresliKolme();
+  zoradenie.addEventListener("change", vyhodnot);
+  $("form").addEventListener("submit", (e) => { e.preventDefault(); vyhodnot(); });
+
+  vyhodnot();
+
+  window.ElSinoDat.priNacitani((data) => {
+    try {
+      sl = Slovnik.vytvor(data);
+      $("pata").textContent = `Zdroj: načítaný slovník programu El Siňo, ${data.pocet.toLocaleString("sk")} slov. Skladač vyhľadáva slová do 9 písmen. Body podľa oficiálnej slovenskej sady kameňov (100 kameňov). Overovanie aj hľadanie prebieha lokálne v prehliadači.`;
+    } catch (err) {
+      $("pata").textContent = "Slovník sa nepodarilo načítať: " + err.message + ".";
+    }
+    vyhodnot();
+  });
+})();
+
+})();</script>
+  <!-- prepínanie kariet; vybraná karta sa pamätá v adrese (#overovac, #skladac) aj v prehliadači -->
+  <script>(() => {
+  const KLUC = "elsino-karta";
+  const karty = [...document.querySelectorAll(".karta")];
+  const vstupy = { overovac: "slovo", skladac: "pismena" };
+  function prepni(id, fokus) {
+    if (!(id in vstupy)) id = "overovac";
+    for (const k of karty) {
+      const vybrana = k.getAttribute("aria-controls") === id;
+      k.setAttribute("aria-selected", String(vybrana));
+      k.tabIndex = vybrana ? 0 : -1;
+      document.getElementById(k.getAttribute("aria-controls")).hidden = !vybrana;
+    }
+    try { localStorage.setItem(KLUC, id); } catch { /* nevadí */ }
+    if (location.hash !== "#" + id) history.replaceState(null, "", "#" + id);
+    if (fokus) document.getElementById(vstupy[id]).focus();
+  }
+  karty.forEach((k, i) => {
+    k.addEventListener("click", () => prepni(k.getAttribute("aria-controls"), true));
+    k.addEventListener("keydown", (e) => {
+      if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+      const dalsia = karty[(i + (e.key === "ArrowRight" ? 1 : karty.length - 1)) % karty.length];
+      prepni(dalsia.getAttribute("aria-controls"), false);
+      dalsia.focus();
+    });
+  });
+  window.addEventListener("hashchange", () => prepni(location.hash.slice(1), true));
+  let start = location.hash.slice(1);
+  if (!(start in vstupy)) try { start = localStorage.getItem(KLUC) || "overovac"; } catch { start = "overovac"; }
+  prepni(start, true);
+})();</script>
+</body>
+</html>

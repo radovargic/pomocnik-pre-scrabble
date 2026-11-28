@@ -1,0 +1,44 @@
+
+Prompt: claude, dal som ti k dizpozicii databazu slsl.dat. predpokladam, ze tato databaza obsahuje max 9 pismenove slovenske slova a je ich okolo 700000. vies dekodovat jej format a exportovat tieto slova z uvedenej databazy? 
+
+Claude 5.5 High:
+
+Prezerám štruktúru súboru: ide o pole 32-bitových čísel, ktoré sú zjavne kódované desiatkovo (napr. 20000000, 70010010). Teraz hľadám význam jednotlivých číslic.
+
+Ran 5 commands
+Číslice nie sú v súvislom poradí: šesť z nich tvorí ukazovateľ (max ~160016) a tri kód s písmenom a príznakmi. Overujem to.
+
+Ran 2 commands
+Kódy písmen sedia: 1–26 = a–z, a diakritické písmená majú kód o 100 vyšší (napr. á = 129, č = 136). Overujem rozdelenie príznakov (koniec slova / posledný súrodenec).
+
+Ran 6 commands
+Našiel som zoznamy potomkov (zoradené písmená, posledný má príznak „koniec zoznamu“). Ukazovatele však nemierujú presne na začiatok zoznamu — zisťujem posun.
+
+Ran 5 commands
+Ukazovatele mieria aj doprostred zoznamov — vyzerá to, že zoznamy potomkov sa zdieľajú (uzol = položky od ukazovateľa po najbližší koniec zoznamu). Skúšam vygenerovať slová.
+
+Ran 5 commands (2 failed)
+Skúšam inú interpretáciu: ukazovateľ ukazuje na ľubovoľnú položku v zozname potomkov (celý zoznam je uzol).
+
+Ran 5 commands
+Rovnaký cieľový uzol je odkazovaný mierne odlišnými hodnotami ukazovateľa, tak zbieram ďalšie páry, aby som našiel pravidlo.
+
+Collected pointer vs assumed post-order target pairs
+Výborne — rozdiel medzi uloženým a skutočným ukazovateľom nadobúda len pár diskrétnych hodnôt (3, 6, 9, 13, 14, 18, 28, 54 …). Zisťujem, čo ich určuje.
+
+Found what determines the pointer offset
+Offset závisí od pozície odkazujúcej položky mod 10: 0→18, 1→6, 3→9, 4→28, 5→54, 6→14, 7→75, 8→3, 9→13. Zostáva zistiť hodnotu pre pozíciu končiacu na 2.
+
+Ran 2 commands
+Všetkých 135 763 opravených ukazovateľov teraz presne trafí začiatok zoznamu. Formát je dekódovaný; generujem slová.
+
+Enumerated all words with corrected pointers
+Výsledok vyzerá správne: 697 095 unikátnych slov, slovensky čitateľné (ôsmačka, šľakovaní, uväzňujúc…). Kontrolujem okrajové prípady (dlhé slová, znaková sada).
+
+Checked long words, character set, coverage
+Pokrytie je úplné: dosiahnutých je 159 799 z 159 800 nenulových položiek (jediná nedosiahnutá je zarážka na indexe 255). Zapisujem čistý dekodér a exportujem.
+
+Created slsl_decode.py, ran 2 commands
+Áno, formát sa mi podarilo dekódovať a slová som vyexportoval. Pracoval som len s obsahom súboru slsl.dat. Ďalšie súbory ani informácie z iných konverzácií som nepoužil, len všeobecnú znalosť slovenčiny a kódovania cp1250.
+
+Výsledok: v súbore je 697 095 unikátnych slov (UTF-8, jedno slovo na riadok). Zodpovedá to vášmu odhadu okolo 700 000. 282 989 slov má 9 písmen a 2 slová majú 2 písmená.
