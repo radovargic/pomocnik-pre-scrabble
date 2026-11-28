@@ -44,6 +44,10 @@ SCRABBLE® je registrovaná ochranná známka spoločnosti Mattel, Inc.
 Aplikácia pracuje s databázou EL-SINO Slovenského spolku Scrabble; dáta nie sú súčasťou tohto repozitára ani stránky, nahráva si ich sám používateľ.
 Tento projekt nie je nijako spojený so spoločnosťou Mattel ani so Slovenským spolkom Scrabble.
 
+## Zaujímavosť
+
+Úplne prvá verzia pomocník vznikla pomocou dekompilácie demo Windows aplikácie "ElSino.exe" ma MacoOS pomocou Claude 5.5. Takáto verzia pomocníka by nebola právne v poriadku. Tak som zacal úplne odznova, len s pouzitím vrejne dostupného slovníka slsl.dat. A Calude si prekvapivo (trvalo mu to o dost dlhsie) poradil aj s tym.
+
 ## Licencia
 
 Kód aplikácie je zverejnený pod licenciou [MIT](LICENSE).
