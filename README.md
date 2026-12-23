@@ -60,7 +60,7 @@ Tento projekt nie je nijako spojený so spoločnosťou Mattel ani so Slovenským
 
 ## Zaujímavosť
 
-Úplne prvá verzia pomocník vznikla pomocou dekompilácie demo Windows aplikácie "ElSino.exe" ma MacoOS pomocou Claude 5.5. Takáto verzia pomocníka by nebola právne v poriadku. Tak som zacal úplne odznova, len s pouzitím vrejne dostupného slovníka slsl.dat. A Calude si prekvapivo (trvalo mu to o dost dlhsie) poradil aj s tym.
+Úplne prvá verzia pomocník vznikla pomocou dekompilácie demo Windows aplikácie "ElSino.exe" ma MacoOS pomocou Claude 5.5. Takáto verzia pomocníka by nebola právne v poriadku. Tak som zacal úplne odznova, len s pouzitím verejne dostupného slovníka slsl.dat. A Calude si prekvapivo (trvalo mu to o dost dlhsie) poradil aj s tym.
 
 ## Licencia
 
