@@ -4,6 +4,15 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Pomocník pre Scrabble</title>
+  <meta name="description" content="Neoficiálna pomôcka pre slovenský Scrabble: overenie slov a skladanie slov z písmen na stojane.">
+  <meta name="theme-color" content="#eef1f0" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0f1715" media="(prefers-color-scheme: dark)">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Pomocník">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="ikony/ikona.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="ikony/ikona-180.png">
   <style>
 /* Jeden úzky stĺpec: vstup, verdikt s kameňmi, história. Iba systémové písma, aby to fungovalo offline. */
 :root {
@@ -237,15 +246,34 @@ footer { font-size: 0.8rem; color: var(--muted); border-top: 1px solid var(--lin
 .dialog-akcie { display: flex; justify-content: flex-end; margin-top: 16px; }
 .btn.druhy { background: transparent; color: var(--ink); border: 1.5px solid var(--line); padding: 8px 16px; }
 .btn.druhy:hover { border-color: var(--accent); }
-.slovnik-riadok { margin: -12px 0 0; font-size: 0.85rem; }
+.slovnik-riadok { margin: -12px 0 0; font-size: 0.85rem; display: flex; flex-direction: column; gap: 8px; }
+.slovnik-riadok p { margin: 0; color: var(--muted); }
+.slovnik-riadok p.chyba { color: var(--bad); }
+.slovnik-akcie { display: flex; flex-wrap: wrap; gap: 6px 18px; }
+.zapamatat { margin-top: 14px; }
+.iba-ios, .ios .nie-ios { display: none; }
+.ios .iba-ios { display: inline; }
+.tip-ios { margin: 0 0 16px; padding: 10px 12px; border-radius: 10px; background: var(--bg); border: 1px solid var(--line); font-size: 0.9rem; }
 .verzia { margin-left: 0.4em; font: 600 0.85rem var(--font-body); letter-spacing: 0; color: var(--muted); white-space: nowrap; }
 .disclaimer { margin: 0; font-size: 0.75rem; line-height: 1.45; color: var(--muted); }
+
+/* --- dotykové zariadenia: väčšie plochy na ťuknutie, bez zmienky o preťahovaní --- */
+@media (pointer: coarse) {
+  body { padding-top: 18px; }
+  .btn, .karta { min-height: 44px; }
+  .key { min-width: 42px; height: 44px; }
+  .chip, .prepinac, .volba { min-height: 44px; }
+  .linkbtn { min-height: 44px; }
+  .slovnik-akcie { gap: 0 20px; }
+  .iba-mys { display: none; }
+  button, input, select, label { touch-action: manipulation; }
+}
 </style>
 </head>
 <body>
   <div class="wrap">
     <header>
-      <h1>Pomocník pre Scrabble<span class="verzia">v1.1</span></h1>
+      <h1>Pomocník pre Scrabble<span class="verzia">v1.2</span></h1>
       <p>Overte slovo alebo zistite, aké slová zložíte z písmen na stojane.</p>
       <div class="karty" role="tablist" aria-label="Režim">
         <button class="karta" type="button" role="tab" id="karta-overovac" aria-controls="overovac" aria-selected="true">Overiť slovo</button>
@@ -319,23 +347,32 @@ footer { font-size: 0.8rem; color: var(--muted); border-top: 1px solid var(--lin
     </div>
 
     <footer id="pata">Slovník zatiaľ nie je načítaný.</footer>
-    <p class="slovnik-riadok"><button class="linkbtn" type="button" id="otvorDialog">Načítať slovník</button></p>
+    <div class="slovnik-riadok">
+      <p id="stavUlozenia" role="status" aria-live="polite" hidden></p>
+      <div class="slovnik-akcie">
+        <button class="linkbtn" type="button" id="otvorDialog">Načítať slovník</button>
+        <button class="linkbtn" type="button" id="odstranSlovnik" hidden>Odstrániť uložený slovník</button>
+        <button class="linkbtn" type="button" id="instaluj" hidden>Pridať aplikáciu na plochu</button>
+      </div>
+    </div>
     <p class="disclaimer">Táto aplikácia je neoficiálna pomôcka pre hru Scrabble. SCRABBLE® je registrovaná ochranná známka spoločnosti Mattel, Inc. Aplikácia pracuje s databázou EL-SINO Slovenského spolku Scrabble (dáta nie sú súčasťou tejto stránky, nahráva si ich sám používateľ). Kód vznikol s pomocou Claude Opus 5.5 High výhradne na základe nezávislej analýzy štruktúry verejne dostupného dátového súboru slsl.dat. Tento projekt nie je nijako spojený so spoločnosťou Mattel ani so Slovenským spolkom Scrabble.</p>
   </div>
 
   <!-- Slovník: binárny súbor programu El Siňo (DAWG, 32-bitové položky); používateľ ho stiahne a vyberie sám. -->
   <dialog class="dialog" id="dialogSlovnika" aria-labelledby="dialogNadpis" aria-describedby="dialogPostup">
     <h2 id="dialogNadpis">Načítajte slovník</h2>
+    <p class="tip-ios" id="tipIos" hidden>Chcete aplikáciu na ploche? Najprv ju tam pridajte (Zdieľať → Pridať na plochu) a slovník načítajte až v nej. Aplikácia na ploche nevidí slovník uložený v Safari.</p>
     <ol id="dialogPostup">
       <li>Otvorte stránku <a href="https://www.hramescrabble.sk/web39/index.php/el-sino" target="_blank" rel="noopener noreferrer">https://www.hramescrabble.sk/web39/index.php/el-sino</a>.</li>
-      <li>Stiahnite odtiaľ aktuálny súbor so slovníkom a uložte ho na disk.</li>
-      <li>Uložený súbor vyberte nižšie alebo ho sem pretiahnite.</li>
+      <li>Stiahnite odtiaľ aktuálny súbor so slovníkom a uložte ho do zariadenia<span class="nie-ios"> (v telefóne býva v priečinku Stiahnuté)</span>.<span class="iba-ios"> Ťuknite na „stiahnuť“ a potvrďte Stiahnuť. Ak sa namiesto toho zobrazia nezmyselné znaky, vráťte sa, podržte prst na odkaze a zvoľte Stiahnuť prepojený súbor. Súbor nájdete v aplikácii Súbory v priečinku Stiahnuté.</span></li>
+      <li>Uložený súbor vyberte nižšie<span class="iba-mys"> alebo ho sem pretiahnite</span>.<span class="iba-ios"> Ťuknite na výber súboru, zvoľte Vybrať súbory a súbor slsl.dat nájdete medzi nedávnymi alebo cez Prechádzať → iCloud Drive (prípadne V mojom iPhone) → Stiahnuté. Po načítaní ho môžete zmazať, aplikácia má vlastnú kópiu.</span></li>
     </ol>
     <label class="vyber" id="vyberSlovnika">
       <span>Súbor so slovníkom</span>
       <input id="suborSlovnika" type="file">
       <span class="tip">Súbor sa spracuje iba v tomto prehliadači, nikam sa neodosiela.</span>
     </label>
+    <label class="volba zapamatat"><input id="zapamatat" type="checkbox" checked> <span>Zapamätať slovník v tomto zariadení, aby ho nebolo treba načítať znova</span></label>
     <p id="stavSlovnika" role="status" aria-live="polite"></p>
     <div class="dialog-akcie">
       <button class="btn druhy" type="button" id="zavriDialog">Zavrieť</button>
@@ -348,6 +385,10 @@ footer { font-size: 0.8rem; color: var(--muted); border-top: 1px solid var(--lin
   const vstup = document.getElementById("suborSlovnika");
   const dialog = document.getElementById("dialogSlovnika");
   const vyber = document.getElementById("vyberSlovnika");
+  const pata = document.getElementById("pata");
+  const zapamatat = document.getElementById("zapamatat");
+  const stavUlozenia = document.getElementById("stavUlozenia");
+  const odstran = document.getElementById("odstranSlovnik");
   const odberatelia = [];
   let aktualny = null;
   let generacia = 0;
@@ -416,20 +457,65 @@ footer { font-size: 0.8rem; color: var(--muted); border-top: 1px solid var(--lin
     return { ptr, koniec, posledny, znak, pocet };
   }
 
+  /*
+   * Uložený slovník: jeden záznam { nazov, buffer, pocet, kedy } v IndexedDB.
+   * Ukladá sa pôvodný súbor, nie dekódovaný strom, aby ho vedela prečítať aj novšia verzia dekodéra.
+   * Doména github.io je spoločná pre viac aplikácií, preto má databáza jednoznačný názov.
+   */
+  const Ulozisko = (() => {
+    const DB = "pomocnik-pre-scrabble", TABULKA = "slovnik", KLUC = "aktualny";
+    function otvorDb() {
+      return new Promise((ok, zle) => {
+        const p = indexedDB.open(DB, 1);
+        p.onupgradeneeded = () => p.result.createObjectStore(TABULKA);
+        p.onsuccess = () => ok(p.result);
+        p.onerror = () => zle(p.error);
+        p.onblocked = () => zle(new Error("úložisko je zablokované"));
+      });
+    }
+    async function vykonaj(rezim, praca) {
+      const db = await otvorDb();
+      try {
+        return await new Promise((ok, zle) => {
+          const t = db.transaction(TABULKA, rezim);
+          const p = praca(t.objectStore(TABULKA));
+          t.oncomplete = () => ok(p.result);
+          t.onerror = t.onabort = () => zle(t.error || new Error("zápis sa nepodaril"));
+        });
+      } finally { db.close(); }
+    }
+    return {
+      citaj: () => vykonaj("readonly", (t) => t.get(KLUC)),
+      uloz: (zaznam) => vykonaj("readwrite", (t) => t.put(zaznam, KLUC)),
+      zmaz: () => vykonaj("readwrite", (t) => t.delete(KLUC))
+    };
+  })();
+
+  function ukazUlozenie(text, trieda) {
+    stavUlozenia.textContent = text;
+    stavUlozenia.className = trieda || "";
+    stavUlozenia.hidden = !text;
+  }
+  function ukazUlozeny(z) {
+    odstran.hidden = false;
+    ukazUlozenie(`V tomto zariadení je uložený slovník ${z.nazov} (${z.pocet.toLocaleString("sk")} slov), načítaný ${new Date(z.kedy).toLocaleDateString("sk")}.`);
+  }
+
   function hlasenie(text, trieda) {
     stav.textContent = text;
     stav.className = trieda || "";
   }
   function oznamChybu(subor, err) {
     hlasenie(`Súbor „${subor.name}“ sa nedá použiť ako slovník (${err.message}). Skontrolujte, či ste vybrali stiahnutý súbor so slovníkom.`, "chyba");
-    if (!aktualny) document.getElementById("pata").textContent = "Slovník zatiaľ nie je načítaný.";
+    if (!aktualny) pata.textContent = "Slovník zatiaľ nie je načítaný.";
   }
   function nastav(buffer, nazov) {
     const data = dekoduj(buffer);
     aktualny = data;
     for (const fn of odberatelia) fn(data);
     hlasenie(`Načítaný ${nazov}: ${data.pocet.toLocaleString("sk")} slov.`, "ok");
-    document.getElementById("otvorDialog").textContent = "Načítať iný slovník";
+    document.getElementById("otvorDialog").textContent = "Vymeniť slovník";
+    return data;
   }
   window.ElSinoDat = {
     priNacitani(fn) { odberatelia.push(fn); if (aktualny) fn(aktualny); }
@@ -442,10 +528,53 @@ footer { font-size: 0.8rem; color: var(--muted); border-top: 1px solid var(--lin
     try {
       const buffer = await subor.arrayBuffer();
       if (pokus !== generacia) return;
-      nastav(buffer, subor.name);
+      const data = nastav(buffer, subor.name);
       if (dialog.open) dialog.close();
+      await zapamataj({ nazov: subor.name, buffer, pocet: data.pocet, kedy: Date.now() });
     } catch (err) { if (pokus === generacia) oznamChybu(subor, err); }
   }
+
+  // Neúspešné uloženie nesmie pokaziť práve načítaný slovník, preto chyby nepúšťa ďalej.
+  async function zapamataj(zaznam) {
+    if (!zapamatat.checked) {
+      ukazUlozenie(odstran.hidden
+        ? "Slovník nie je uložený, po zatvorení aplikácie ho bude treba načítať znova."
+        : "Tento slovník platí len do zatvorenia aplikácie. Uložený ostáva predchádzajúci.");
+      return;
+    }
+    try {
+      await Ulozisko.uloz(zaznam);
+      ukazUlozeny(zaznam);
+      // požiada prehliadač, aby dáta nemazal pri nedostatku miesta; odmietnutie nevadí
+      navigator.storage?.persist?.().catch(() => {});
+    } catch (err) {
+      ukazUlozenie(`Slovník funguje, ale nepodarilo sa ho uložiť (${err?.message || "neznáma chyba"}). Nabudúce ho bude treba načítať znova.`, "chyba");
+    }
+  }
+
+  async function start() {
+    const pokus = generacia;
+    pata.textContent = "Načítavam uložený slovník…";
+    let z = null;
+    try { z = await Ulozisko.citaj(); } catch { /* úložisko nie je dostupné, slovník sa vyberie ručne */ }
+    if (pokus !== generacia) return; // používateľ medzitým vybral súbor
+    if (z) {
+      odstran.hidden = false;
+      try { nastav(z.buffer, z.nazov); ukazUlozeny(z); return; }
+      catch (err) { ukazUlozenie(`Uložený slovník sa nedá použiť (${err.message}). Načítajte ho znova.`, "chyba"); }
+    }
+    pata.textContent = "Slovník zatiaľ nie je načítaný.";
+    otvor();
+  }
+
+  odstran.addEventListener("click", async () => {
+    if (!confirm("Odstrániť slovník uložený v tomto zariadení? Pri ďalšom spustení ho bude treba načítať znova.")) return;
+    try {
+      await Ulozisko.zmaz();
+      odstran.hidden = true;
+      ukazUlozenie(aktualny ? "Uložený slovník je odstránený. Do zatvorenia aplikácie sa dá ešte používať." : "Uložený slovník je odstránený.");
+    } catch (err) { ukazUlozenie(`Slovník sa nepodarilo odstrániť (${err?.message || "neznáma chyba"}).`, "chyba"); }
+  });
 
   function otvor() {
     if (dialog.open) return;
@@ -466,10 +595,16 @@ footer { font-size: 0.8rem; color: var(--muted); border-top: 1px solid var(--lin
   document.getElementById("zavriDialog").addEventListener("click", () => dialog.close());
   document.getElementById("otvorDialog").addEventListener("click", otvor);
   dialog.addEventListener("close", () => {
-    if (!aktualny) document.getElementById("pata").textContent = "Slovník zatiaľ nie je načítaný. Kliknite na „Načítať slovník“.";
+    if (!aktualny) pata.textContent = "Slovník zatiaľ nie je načítaný. Kliknite na „Načítať slovník“.";
   });
 
-  otvor();
+  // iPhone a iPad (aj ten, čo sa hlási ako Mac) majú pre aplikáciu na ploche oddelené úložisko
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const naPloche = navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
+  document.documentElement.classList.toggle("ios", ios);
+  document.getElementById("tipIos").hidden = !ios || naPloche;
+
+  start();
 })();
   </script>
 <!-- overovač -->
@@ -1189,6 +1324,17 @@ if (typeof document !== "undefined") (() => {
   let start = location.hash.slice(1);
   if (!(start in vstupy)) try { start = localStorage.getItem(KLUC) || "overovac"; } catch { start = "overovac"; }
   prepni(start, true);
+})();</script>
+  <!-- PWA: beh bez internetu a inštalácia na plochu; pri otvorení súboru z disku sa preskočí -->
+  <script>(() => {
+  if ("serviceWorker" in navigator && location.protocol !== "file:") {
+    navigator.serviceWorker.register("sw.js").catch(() => { /* aplikácia funguje aj bez neho */ });
+  }
+  const tlacidlo = document.getElementById("instaluj");
+  let ponuka = null;
+  window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); ponuka = e; tlacidlo.hidden = false; });
+  window.addEventListener("appinstalled", () => { ponuka = null; tlacidlo.hidden = true; });
+  tlacidlo.addEventListener("click", () => { ponuka?.prompt(); ponuka = null; tlacidlo.hidden = true; });
 })();</script>
 </body>
 </html>

@@ -12,13 +12,26 @@ Neoficiálna pomôcka pre slovenský Scrabble, ktorá beží celá v prehliadač
 ## Slovník
 
 Aplikácia **neobsahuje žiadne slová**.
-Pri spustení otvorí dialóg s postupom:
+Pri prvom spustení otvorí dialóg s postupom:
 
 1. Otvorte stránku <https://www.hramescrabble.sk/web39/index.php/el-sino>.
 2. Stiahnite odtiaľ aktuálny súbor so slovníkom pre program El Siňo a uložte ho na disk.
 3. Uložený súbor vyberte v dialógu aplikácie (alebo ho doň pretiahnite).
 
 Súbor sa spracuje iba v prehliadači používateľa a nikam sa neodosiela.
+
+Ak ostane zaškrtnuté *Zapamätať slovník v tomto zariadení*, súbor sa uloží do úložiska prehliadača (IndexedDB) a pri ďalšom spustení sa načíta sám.
+Uložený slovník sa dá v pätičke aplikácie vymeniť alebo odstrániť.
+Prehliadač ho môže zmazať pri nedostatku miesta alebo pri vymazaní dát stránok; vtedy si ho aplikácia vypýta znova.
+
+## Aplikácia v telefóne
+
+Aplikácia sa dá pridať na plochu (PWA) a po prvom otvorení funguje aj bez internetu.
+
+- **Android (Chrome):** v pätičke ťuknite na *Pridať aplikáciu na plochu*, alebo v menu prehliadača zvoľte inštaláciu.
+- **iPhone a iPad (Safari):** *Zdieľať → Pridať na plochu*. Slovník načítajte až v aplikácii spustenej z plochy, lebo jej úložisko je oddelené od Safari. Stiahnutý súbor je v aplikácii Súbory v priečinku Stiahnuté (iCloud Drive alebo V mojom iPhone).
+
+Nová verzia aplikácie sa stiahne na pozadí a prejaví sa pri nasledujúcom otvorení.
 
 ## Ako aplikácia vznikla
 
@@ -33,7 +46,8 @@ Podrobný popis je v komentári dekódera v [`index.html`](index.html).
 
 ## Súbory
 
-- [`index.html`](index.html): celá aplikácia v jednom súbore (verzia 1.1), bez externých knižníc.
+- [`index.html`](index.html): celá aplikácia v jednom súbore (verzia 1.2), bez externých knižníc.
+- [`manifest.webmanifest`](manifest.webmanifest), [`sw.js`](sw.js), [`ikony/`](ikony): inštalácia na plochu a beh bez internetu.
 - [`caludeDbAnalysis.txt`](caludeDbAnalysis.txt): záznam postupu, ktorým Claude analyzoval databázu.
 - [`disclaimer.txt`](disclaimer.txt): vyhlásenie, ktoré je zobrazené aj na konci aplikácie.
 

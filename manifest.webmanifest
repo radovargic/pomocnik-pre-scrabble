@@ -1,0 +1,16 @@
+{
+  "name": "Pomocník pre Scrabble",
+  "short_name": "Pomocník",
+  "description": "Neoficiálna pomôcka pre slovenský Scrabble: overenie slov a skladanie slov z písmen na stojane.",
+  "lang": "sk",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#eef1f0",
+  "theme_color": "#eef1f0",
+  "icons": [
+    { "src": "ikony/ikona-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "ikony/ikona-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "ikony/ikona-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
