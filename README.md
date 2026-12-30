@@ -33,6 +33,12 @@ Aplikácia sa dá pridať na plochu (PWA) a po prvom otvorení funguje aj bez in
 
 Nová verzia aplikácie sa stiahne na pozadí a prejaví sa pri nasledujúcom otvorení.
 
+## Aplikácia pre macOS
+
+Natívne okno (Swift + WKWebView) s tou istou aplikáciou, bez internetu, pre macOS 12 a novší (Apple Silicon aj Intel).
+Hotové DMG je v [Releases](../../releases/latest); postup pri prvom spustení je v ňom v `PRECITAJ_MA.txt`.
+Zostavenie: `macos/build_dmg.sh` (nastavenia v `macos/app.conf`, potrebuje Xcode Command Line Tools).
+
 ## Ako aplikácia vznikla
 
 Program vznikol výhradne pomocou modelu **Claude Opus 5.5 High** (Anthropic) a verejne dostupnej databázy slov Slovenského spolku Scrabble.
