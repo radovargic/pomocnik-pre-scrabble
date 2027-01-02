@@ -7,7 +7,7 @@ Neoficiálna pomôcka pre slovenský Scrabble, ktorá beží celá v prehliadač
 ## Čo vie
 
 - **Overiť slovo:** zistí, či je slovo (alebo viac slov naraz) v slovníku. Znak `?` nahrádza ľubovoľné písmeno, napríklad `ma?a`.
-- **Zložiť slová:** nájde všetky slová, ktoré sa dajú zložiť z písmen na stojane, vrátane žolíkov, písmen na doske a kolmého dokladania. Výsledky zoradí podľa bodov alebo dĺžky.
+- **Zložiť slová:** nájde všetky slová, ktoré sa dajú zložiť z písmen na stojane, vrátane žolíkov, písmen na doske a kolmého dokladania. Výsledky zoradí podľa bodov alebo dĺžky. Body počíta pre sadu so 100 alebo so 110 kameňmi (verzia „m“).
 
 ## Slovník
 
